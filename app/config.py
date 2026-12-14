@@ -13,15 +13,15 @@ def app_root():
 
 
 def data_root():
-    """用户数据目录 %APPDATA%\\VideoDownloader：设置、下载历史、未完成的任务、网站登录信息、头像、日志、内核更新。
+    """用户数据目录 %APPDATA%\\LinkDownloaderIndependent：设置、下载历史、未完成的任务、网站登录信息、头像、日志、内核更新。
     装在 Program Files 里也能写；卸载 / 升级软件不会丢。B站登录和网盘账号本来就在这里。"""
-    return os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'VideoDownloader')
+    return os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'LinkDownloaderIndependent')
 
 
 ROOT = app_root()
 DATA = data_root()
 CONFIG_PATH = os.path.join(DATA, 'config.json')
-DEFAULT_DOWNLOAD_DIR = os.path.join(os.path.expanduser('~'), 'Downloads', '链接解析下载器')
+DEFAULT_DOWNLOAD_DIR = os.path.join(os.path.expanduser('~'), 'Downloads', '链接解析下载器·独立版')
 
 # 2.1 之前这些数据放在程序文件夹里
 LEGACY_ITEMS = ('config.json', 'history.db', 'history.db-wal', 'history.db-shm', 'tasks.json', 'cookies', 'avatar')

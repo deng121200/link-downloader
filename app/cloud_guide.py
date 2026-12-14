@@ -13,7 +13,7 @@ STEPS = [
      'https://console.cloud.google.com/apis/library/drive.googleapis.com'),
     ('设置授权页面',
      '打开 Google Auth Platform，点「开始」（Get started）：\n'
-     '· 应用名称：随便填，比如「链接解析下载器」\n'
+     '· 应用名称：随便填，比如「链接解析下载器 · 独立版」\n'
      '· 用户支持邮箱、联系邮箱：选你自己的 Gmail\n'
      '· 受众群体（Audience）：选「外部」（External）\n'
      '勾选同意条款，点「创建」。注意：品牌页里不要上传应用徽标（上传了就要谷歌审核）。',
@@ -37,7 +37,7 @@ FAQ = [
     ('「发布应用」按钮是灰的，点不了',
      '多半是在「品牌」页上传了应用徽标：点徽标栏右边的 ✕ 去掉，拉到最下面点「保存」，再回「受众群体」页发布。\n'
      '还是灰的：在「品牌」页的「应用首页」和「应用隐私权政策链接」都填 '
-     'https://github.com/MoyerZhang-Claude/link-downloader ，保存后再试。\n'
+     'https://github.com/deng121200/link-downloader ，保存后再试。\n'
      '实在发布不了：在「受众群体」页最下面「Add users」把自己的 Gmail 加成测试用户也能用，只是每 7 天要重新连接一次。'),
     ('授权时提示「Google 尚未验证此应用」',
      '这是你自己建的应用，没有提交谷歌审核，所以会这样提示。点「高级」→「转到 …（不安全）」→「继续」即可。'),

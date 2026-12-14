@@ -1142,13 +1142,14 @@ class SettingsPanel(ui.Overlay):
         lay.addSpacing(20)
         text = _label('粘贴分享链接就能下载：视频支持 抖音、快手、视频号、B站、YouTube、X、TikTok 等上千个网站；'
                       '网盘支持 百度网盘、夸克网盘、123云盘、Mega、PikPak 的分享。\n\n'
-                      '这个软件的代码几乎全部由 Claude 编写。图标「星芒落点」和界面风格都是向 Claude 应用致敬的原创设计，'
+                      '本软件 fork 自 MoyerZhang-Claude/link-downloader（GPL-3.0），保留原作者署名；'
+                      '图标「星芒落点」和界面风格沿用上游的原创设计。上游代码几乎全部由 Claude 编写，'
                       '不是 Anthropic 的官方作品，本项目与 Anthropic 没有任何官方关系。', 'rowDesc', wrap=True)
         text.setStyleSheet(f'font-size: {theme.fs(13)}px;')
         lay.addWidget(text)
         self._section(lay, '致谢')
         for name, desc in (('yt-dlp', '视频解析核心（Unlicense）'), ('FFmpeg', '音视频合并与转换（GPL）'),
-                           ('PanDL 网盘下载器', '网盘解析与下载核心（同一作者的项目，Go 编写，已合并进本软件）'),
+                           ('PanDL 网盘下载器', '网盘解析与下载核心（上游作者的项目，Go 编写，已合并进上游软件）'),
                            ('Qt / PySide6', '界面框架（LGPL）'), ('zxing-cpp', '识别二维码（Apache 2.0）'),
                            ('Hanken Grotesk、Source Serif 4', '界面英文字体，截取拉丁字母后改名 VDSans / VDSerif'
                                                               '（SIL Open Font License 1.1）'),
@@ -1157,9 +1158,9 @@ class SettingsPanel(ui.Overlay):
             self._row(lay, name, desc)
         self._section(lay, '交流与反馈')
         from . import help_guide
-        from .help_ui import copy_qq
-        self._row(lay, f'QQ 交流群 {help_guide.QQ_GROUP}', '和其他用户、作者一起交流；遇到问题也可以在群里问',
-                  _btn('复制群号', lambda: copy_qq(self.win.notify)), tip=False)
+        from .help_ui import copy_issues
+        self._row(lay, '问题反馈', '到本项目的 GitHub Issues 里反馈；提之前请带上软件版本、出问题的链接和卡片上的红字',
+                  _btn('复制地址', lambda: copy_issues(self.win.notify)), tip=False, status=help_guide.ISSUES_URL)
         self._row(lay, '新手帮助', '每个功能怎么用、常见问题', _btn('打开', lambda: self.show_page('help')))
         self._section(lay, '软件更新')
         self.app_check_btn = _btn('检查更新', self._check_app)
@@ -1216,7 +1217,7 @@ class SettingsPanel(ui.Overlay):
 
     def _import_legacy(self):
         """2.1 之前的版本把数据放在程序文件夹里：选那个文件夹，把设置、历史、登录信息、头像搬过来。"""
-        src = QFileDialog.getExistingDirectory(self.win, '选择旧版「链接解析下载器 / 视频解析下载器」所在的文件夹')
+        src = QFileDialog.getExistingDirectory(self.win, '选择旧版程序所在的文件夹（里面有 config.json / history.db）')
         if not src:
             return
         if os.path.normcase(os.path.abspath(src)) == os.path.normcase(os.path.abspath(DATA)):

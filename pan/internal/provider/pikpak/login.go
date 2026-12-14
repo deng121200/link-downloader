@@ -28,8 +28,8 @@ import (
 // 碰不到账号密码；在 PikPak 的「账号与安全 → 已连接的应用」里随时能收回。
 
 const (
-	appName = "链接解析下载器" // 授权页上显示的名字
-	appUA   = "LinkDownloader"
+	appName = "链接解析下载器 · 独立版" // 授权页上显示的名字
+	appUA   = "LinkDownloaderIndep"
 
 	// authScope 是申请的权限，授权页只列出这里写了的。「永久删除」和「分享」PikPak 不给自己登记的程序（页面上不出现），
 	// 所以临时文件下完只能放进回收站；转存别人的分享用不着「分享」这一项。

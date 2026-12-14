@@ -1,2 +1,2 @@
-APP_NAME = '链接解析下载器'
-APP_VERSION = '2.8.1'
+APP_NAME = '链接解析下载器 · 独立版'
+APP_VERSION = '1.0.0'

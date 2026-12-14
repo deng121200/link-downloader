@@ -51,7 +51,7 @@ from .widgets import CoverDialog, CoverView, ElidedLabel, ShrinkLabel, ThumbLoad
 
 log = logging.getLogger('app')
 
-GITHUB_URL = 'https://github.com/MoyerZhang-Claude/link-downloader'
+GITHUB_URL = 'https://github.com/deng121200/link-downloader'
 RETRY_PATH = os.path.join(DATA, 'retry_urls.json')     # 更新内核后重启：要自动重新解析的链接
 
 # 输入框下方的清晰度预设：(键, 名称, 取值, 说明)
@@ -2092,7 +2092,7 @@ class MainWindow(CloudMixin, PanMixin, TgMixin, SniffMixin, QMainWindow):
                                         self.notify('日志已复制', 'ok')), icon='copy'),
             button('清空', self.log_view.clear, icon='trash')],
             ui.mark_tip(label('解析、下载的详细过程和报错。反馈问题时可以把这里的内容发过去'
-                              f'（QQ 交流群 {help_guide.QQ_GROUP}，或 GitHub）。登录信息已经打码。', 'meta')))
+                              '（发到本项目的 GitHub Issues）。登录信息已经打码。', 'meta')))
         v.addWidget(centered(head, COLUMN, (32, 0, 32, 0)))
         card = Card(radius=14)
         cl = QVBoxLayout(card)
@@ -4375,11 +4375,11 @@ def setup_app(argv):
     return app
 
 
-# 任务栏分组、系统通知都认这个 ID；沿用旧名字（改了的话已经固定到任务栏的图标就认不出了）。
+# 任务栏分组、系统通知都认这个 ID；独立版用自己的 ID，和上游版本互不干扰（两个版本可以同时开）。
 # 通知最上面那行的软件名和小图标，Windows 是去开始菜单里找带这个 ID 的快捷方式（安装包建的快捷方式带上了，
-# 见 installer.iss）；找不到就直接显示 ID 原文「VideoDownloader.App」（绿色版、源码运行）。
+# 见 installer.iss）；找不到就直接显示 ID 原文「LinkDownloaderIndependent.App」（绿色版、源码运行）。
 # 注册表 HKCU\Software\Classes\AppUserModelId\<ID> 里登记名字对托盘通知不起作用（实测过）
-APP_ID = 'VideoDownloader.App'
+APP_ID = 'LinkDownloaderIndependent.App'
 
 
 def run(instance=None):

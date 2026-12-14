@@ -1842,7 +1842,7 @@ class PortableZipTest(unittest.TestCase):
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import make_portable_zip as mpz
         d = tempfile.mkdtemp(dir=_TMP)
-        for rel in ('LinkDownloader.exe', '_internal/app/fonts/OFL.txt', '_internal/certifi/cacert.pem', 'ffmpeg/ffmpeg.exe'):
+        for rel in ('LinkDownloaderIndep.exe', '_internal/app/fonts/OFL.txt', '_internal/certifi/cacert.pem', 'ffmpeg/ffmpeg.exe'):
             os.makedirs(os.path.dirname(os.path.join(d, rel)) or d, exist_ok=True)
             open(os.path.join(d, rel), 'wb').close()
         self.assertEqual(mpz.find_personal(d), [])
@@ -4418,7 +4418,7 @@ class HelpGuideTest(unittest.TestCase):
             self.assertGreater(len(help_guide.items(help_guide.USAGE, platform)), 10)
             self.assertGreater(len(help_guide.items(help_guide.FAQ, platform)), 10)
             data = json.loads(help_guide.as_json(platform))
-            self.assertEqual(data['qq'], '1139904997')
+            self.assertEqual(data['qq'], '')                 # 独立版没有 QQ 群：手机版界面和这份测试还在读这个字段
             # 分组显示：一条不多、一条不少，最常遇到的在最前面
             shown = [tuple(e) for _title, entries in data['groups'] for e in entries]
             self.assertEqual(sorted(shown), sorted(help_guide.items(help_guide.USAGE + help_guide.FAQ, platform)))

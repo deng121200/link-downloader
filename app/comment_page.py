@@ -10,6 +10,8 @@ import html
 import os
 import sys
 
+from . import APP_NAME
+
 
 def _font_b64(name):
     base = os.path.dirname(os.path.abspath(__file__))
@@ -39,7 +41,8 @@ def _font_faces():
 
 def render(title, data_json, logo_svg='', media_json='{}'):
     """media_json：{相对路径: data: 网址}，图片嵌在网页里时用（手机版）；空 = 图片在旁边的文件夹里"""
-    return (_TEMPLATE.replace('%%TITLE%%', html.escape(f'{title} · 评论存档'))
+    return (_TEMPLATE.replace('%%APP%%', html.escape(APP_NAME))
+            .replace('%%TITLE%%', html.escape(f'{title} · 评论存档'))
             .replace('%%FONTS%%', _font_faces())
             .replace('%%LOGO%%', logo_svg or _FALLBACK_LOGO)
             .replace('%%MEDIA%%', media_json or '{}')
@@ -72,7 +75,7 @@ _TEMPLATE = r"""<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="generator" content="链接解析下载器">
+<meta name="generator" content="%%APP%%">
 <title>%%TITLE%%</title>
 <style>
 /* 字体：VDSans / VDSerif（SIL Open Font License 1.1） */
@@ -780,7 +783,7 @@ addEventListener('keydown', function (e) {
 function drawTop() {
   var m = D.meta, o = D.options;
   var top = document.getElementById('top');
-  top.append(h('div', {class: 'brandline'}, h('span', {class: 'logo'}), h('b', null, '评论存档'), '· 链接解析下载器',
+  top.append(h('div', {class: 'brandline'}, h('span', {class: 'logo'}), h('b', null, '评论存档'), '· %%APP%%',
     h('button', {class: 'iconb', id: 'theme'})));
   top.querySelector('.logo').innerHTML = LOGO;
   var info = h('div', null, h('h1', null, m.title),
@@ -968,7 +971,7 @@ function barH() {
 }
 addEventListener('resize', barH);
 
-document.getElementById('foot').append(h('span', {class: 'logo'}), '这份评论存档由「链接解析下载器」生成，数据来自 ' + PF + ' 公开的评论区。',
+document.getElementById('foot').append(h('span', {class: 'logo'}), '这份评论存档由「%%APP%%」生成，数据来自 ' + PF + ' 公开的评论区。',
   h('br'), '评论的内容和图片属于各自的作者，请只用于个人存档、阅读和研究。动图没有保存，点开会在浏览器里打开原图。');
 document.querySelector('#foot .logo').innerHTML = LOGO;
 drawOverview();

@@ -1,6 +1,6 @@
 # 网盘下载核心（pan-engine）
 
-原来的 [PanDL 网盘下载器](https://github.com/MoyerZhang-Claude/cloud-drive-link-parsing) 的核心部分（Go 编写），合并进「链接解析下载器」后，
+原来的 [PanDL 网盘下载器](https://github.com/MoyerZhang-Claude/cloud-drive-link-parsing) 的核心部分（Go 编写），合并进「链接解析下载器」（独立版 fork 自该上游）后，
 编译成后台进程 `pan-engine.exe`，由电脑版界面（`app/pan.py`）启动和调用。原项目的 Wails 外壳和 Vue 界面没有搬过来。
 
 - `internal/`：和 PanDL 相同——core（串起链接识别、分享解析、下载队列）、share（链接识别）、engine（多连接下载、续传、校验）、
@@ -21,4 +21,4 @@ go test ./internal/...
 放进 jniLibs 才会被安装到可以执行的目录），App 用 `ProcessBuilder` 启动它，协议和电脑版完全一样。
 安卓没有 DPAPI：App 用 Android Keystore 保管一个随机密钥，启动引擎时通过环境变量 `PAN_ENGINE_KEY` 传入，引擎用它（AES-GCM）加密账号。
 
-电脑版数据目录：`%APPDATA%\VideoDownloader\pan`（tasks.json 任务列表、accounts.dat 加密的网盘账号、settings.json 网盘下载设置）。
+电脑版数据目录：`%APPDATA%\LinkDownloaderIndependent\pan`（tasks.json 任务列表、accounts.dat 加密的网盘账号、settings.json 网盘下载设置）。

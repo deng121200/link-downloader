@@ -14,12 +14,12 @@ import time
 box = os.path.abspath(sys.argv[1])
 reqs = json.load(open(sys.argv[2], encoding='utf-8'))
 quiet = '--quiet-events' in sys.argv
-data = os.path.join(box, 'VideoDownloader', 'pan')
+data = os.path.join(box, 'LinkDownloaderIndependent', 'pan')
 dl = os.path.join(box, 'dl')
 os.makedirs(data, exist_ok=True)
 os.makedirs(dl, exist_ok=True)
 exe = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'pan', 'bin', 'pan-engine.exe')
-p = subprocess.Popen([exe, '-data', data, '-download', dl, '-app-version', '2.6.0'], stdin=subprocess.PIPE,
+p = subprocess.Popen([exe, '-data', data, '-download', dl, '-app-version', '1.0.0'], stdin=subprocess.PIPE,
                      stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 replies = {}
 cond = threading.Condition()

@@ -2,8 +2,8 @@
 import html
 import re
 
-from PySide6.QtCore import QRectF, Qt, QTimer
-from PySide6.QtGui import QFont, QGuiApplication, QPainter
+from PySide6.QtCore import QRectF, Qt, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices, QFont, QGuiApplication, QPainter
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from . import help_guide, icons, ui
@@ -38,9 +38,10 @@ def _btn(text, slot, name=''):
     return b
 
 
-def copy_qq(notify):
-    QGuiApplication.clipboard().setText(help_guide.QQ_GROUP)
-    notify(f'已复制 QQ 群号 {help_guide.QQ_GROUP}，打开 QQ →「加好友 / 群」里粘贴搜索', 'ok')
+def copy_issues(notify):
+    """把本项目的 Issues 地址复制到剪贴板（独立版没有 QQ 群）"""
+    QGuiApplication.clipboard().setText(help_guide.ISSUES_URL)
+    notify('已复制反馈地址，打开浏览器粘贴即可提 Issue', 'ok')
 
 
 class _Fold(ui._HoverButton):
@@ -94,7 +95,7 @@ class _Item(QWidget):
 
 
 class HelpPage:
-    """设置面板里的「新手帮助」页：最上面 QQ 群，下面搜索框，再下面几组可展开的条目（help_guide.groups）"""
+    """设置面板里的「新手帮助」页：最上面是反馈入口，下面搜索框，再下面几组可展开的条目（help_guide.groups）"""
 
     def __init__(self, panel, lay):
         self.panel = panel
@@ -104,10 +105,11 @@ class HelpPage:
         h = QHBoxLayout(card)
         h.setContentsMargins(16, 12, 12, 12)
         h.setSpacing(10)
-        qq = _label(f'{help_guide.QQ_TEXT}。', 'dialogText')
-        qq.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        h.addWidget(qq, 1)
-        h.addWidget(_btn('复制群号', lambda: copy_qq(win.notify), 'primary'))
+        fb = _label(f'{help_guide.FEEDBACK_TEXT}：{help_guide.ISSUES_URL}', 'dialogText')
+        fb.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        h.addWidget(fb, 1)
+        h.addWidget(_btn('打开 Issues', lambda: QDesktopServices.openUrl(QUrl(help_guide.ISSUES_URL))))
+        h.addWidget(_btn('复制地址', lambda: copy_issues(win.notify), 'primary'))
         lay.addWidget(card)
         lay.addSpacing(10)
         row = QHBoxLayout()
@@ -131,7 +133,7 @@ class HelpPage:
                 lay.addWidget(it)
                 items.append(it)
             self.groups.append((head, items))
-        self.empty = _label('没有找到相关的帮助。换个词试试，或者加 QQ 群 ' + help_guide.QQ_GROUP + ' 问问。', 'rowDesc')
+        self.empty = _label('没有找到相关的帮助。换个词试试，或者到本项目的 GitHub Issues 里反馈。', 'rowDesc')
         self.empty.hide()
         lay.addSpacing(8)
         lay.addWidget(self.empty)

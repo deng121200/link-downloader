@@ -11,6 +11,8 @@ import json
 import os
 import threading
 
+from . import APP_NAME
+
 MAGIC = b'VDS1'             # 加密的
 MAGIC_PLAIN = b'VDS0'       # 这个平台没有可用的加密（只在开发环境里出现）
 
@@ -149,7 +151,7 @@ def parse_cookies(text):
 
 
 def dump_cookies(cookies):
-    lines = [_HEADER, '# 由链接解析下载器保存\n\n']
+    lines = [_HEADER, f'# 由{APP_NAME}保存\n\n']
     for c in cookies:
         name, value = (c.name, c.value) if c.value is not None else ('', c.name)
         prefix = '#HttpOnly_' if c.has_nonstandard_attr('HttpOnly') else ''

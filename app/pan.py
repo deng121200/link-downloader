@@ -4,15 +4,14 @@
 还有磁力链接 / BT 种子（打开 = 取种子信息、列文件，一个种子一个下载任务）；
 这里只把界面的操作转成请求，把引擎推来的任务变化、进度转成 Qt 信号。
 
-数据目录：%APPDATA%\\VideoDownloader\\pan（任务列表、加密保存的网盘账号、网盘下载设置）。
-第一次启动时，如果用过 PanDL，会把它保存的网盘账号复制过来，不用重新扫码。
+数据目录：%APPDATA%\\LinkDownloaderIndependent\\pan（任务列表、加密保存的网盘账号、网盘下载设置）。
+独立版不读取别的软件的数据：网盘账号都要在本软件里重新登录。
 """
 import itertools
 import json
 import logging
 import os
 import re
-import shutil
 import subprocess
 import sys
 import threading
@@ -27,7 +26,6 @@ from .config import ROOT
 log = logging.getLogger(__name__)
 
 DATA_DIR = os.path.join(USER_DIR, 'pan')
-OLD_PANDL_DIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'PanDL')
 
 # 平台 ID → 名称（顺序就是界面里的顺序）
 PROVIDERS = {'baidu': '百度网盘', 'quark': '夸克网盘', 'pan123': '123云盘', 'mega': 'Mega',
@@ -82,19 +80,6 @@ def engine_path():
     return os.path.join(ROOT, 'pan', 'bin', 'pan-engine.exe')
 
 
-def migrate_pandl_accounts():
-    """用过 PanDL 网盘下载器时，把它保存的网盘账号复制过来（同一个 Windows 用户才能解密，换电脑无效）。"""
-    src = os.path.join(OLD_PANDL_DIR, 'accounts.dat')
-    dst = os.path.join(DATA_DIR, 'accounts.dat')
-    if os.path.isfile(src) and not os.path.exists(dst):
-        try:
-            os.makedirs(DATA_DIR, exist_ok=True)
-            shutil.copy2(src, dst)
-            log.info('已从 PanDL 复制网盘账号：%s', src)
-        except OSError as e:
-            log.warning('复制 PanDL 的网盘账号失败: %s', e)
-
-
 def fmt_bytes(n):
     if n is None or n < 0:
         return ''
@@ -145,7 +130,6 @@ class Engine(QObject):
         if not os.path.isfile(exe):
             self._fail(f'找不到网盘解析组件：{exe}')
             return
-        migrate_pandl_accounts()
         os.makedirs(DATA_DIR, exist_ok=True)
         try:
             self.proc = subprocess.Popen(

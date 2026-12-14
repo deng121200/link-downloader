@@ -1,41 +1,41 @@
-﻿; 链接解析下载器 安装包（Inno Setup 6）
+﻿; 链接解析下载器 · 独立版 安装包（Inno Setup 6）
 ; 由 打包.bat 调用：ISCC /DAppVersion=x.y.z installer.iss
-; 先运行 PyInstaller 生成 dist\链接解析下载器，再打成安装包 dist\installer\LinkDownloader-x.y.z-windows-setup.exe
+; 先运行 PyInstaller 生成 dist\链接解析下载器·独立版，再打成安装包 dist\installer\LinkDownloaderIndep-x.y.z-windows-setup.exe
 ;
 ; 装在当前用户的 %LOCALAPPDATA%\Programs 下，不需要管理员权限。
-; 设置、历史记录、登录信息、头像、日志在 %APPDATA%\VideoDownloader，卸载时保留（重装后还在）。
+; 设置、历史记录、登录信息、头像、日志在 %APPDATA%\LinkDownloaderIndependent，卸载时保留（重装后还在）。
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
-#define AppName "链接解析下载器"
+#define AppName "链接解析下载器 · 独立版"
 ; exe 用英文名：exe 文件名是中文时，部分电脑一启动约 5 秒就闪退（GitHub #5、#21），改成英文就好。
 ; 快捷方式、开始菜单、卸载列表里显示的名字照旧是 AppName（中文）
-#define AppExe "LinkDownloader.exe"
+#define AppExe "LinkDownloaderIndep.exe"
 ; 2.7.0 及以前的 exe 名：升级时删掉
-#define OldExe "链接解析下载器.exe"
-#define SrcDir "dist\链接解析下载器"
+#define OldExe "链接解析下载器 · 独立版.exe"
+#define SrcDir "dist\链接解析下载器·独立版"
 ; 升级时删不掉的旧文件先挪到这里（见 [Code] 的 ClearOld），下次升级或卸载时删
 #define AsideDir "旧版文件（可以删除）"
 ; 和软件里的 APP_ID（app\gui.py）一致：系统通知最上面显示软件名、任务栏把固定的图标和打开的窗口认成同一个，都靠它
-#define AppUserModelID "VideoDownloader.App"
+#define AppUserModelID "LinkDownloaderIndependent.App"
 
 [Setup]
 ; AppId 不要改：升级安装靠它认出是同一个软件
-AppId={{6F1E3C5A-8B2D-4C7E-9A41-2D5B7E0C9F13}
+AppId={{4183B269-A33C-426B-97EA-CA80DF93B36B}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
-AppPublisher=MoyerZhang-Claude
-AppPublisherURL=https://github.com/MoyerZhang-Claude/link-downloader
-AppSupportURL=https://github.com/MoyerZhang-Claude/link-downloader/issues
-AppUpdatesURL=https://github.com/MoyerZhang-Claude/link-downloader/releases
+AppPublisher=deng121200
+AppPublisherURL=https://github.com/deng121200/link-downloader
+AppSupportURL=https://github.com/deng121200/link-downloader/issues
+AppUpdatesURL=https://github.com/deng121200/link-downloader/releases
 DefaultDirName={localappdata}\Programs\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=dist\installer
-OutputBaseFilename=LinkDownloader-{#AppVersion}-windows-setup
+OutputBaseFilename=LinkDownloaderIndep-{#AppVersion}-windows-setup
 SetupIconFile=app\icon.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
@@ -75,7 +75,7 @@ Type: files; Name: "{app}\{#OldExe}"
 Type: filesandordirs; Name: "{app}\{#AsideDir}"
 
 [Icons]
-; 带上 AppUserModelID：系统通知最上面才显示「链接解析下载器」和图标（没有的话显示 VideoDownloader.App）
+; 带上 AppUserModelID：系统通知最上面才显示软件名和图标（没有的话显示 LinkDownloaderIndependent.App）
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; AppUserModelID: "{#AppUserModelID}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon; AppUserModelID: "{#AppUserModelID}"
 
