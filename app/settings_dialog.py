@@ -1165,8 +1165,11 @@ class SettingsPanel(ui.Overlay):
         self._section(lay, '软件更新')
         self.app_check_btn = _btn('检查更新', self._check_app)
         self.app_update_row = self._row(lay, f'当前版本 {APP_VERSION}', '新版本发布在 GitHub。用安装包装的可以在软件里直接下载并安装；'
+                                        '也可以用下面「从本地安装包升级…」（下载慢或断网时）。'
                                         '免安装版下载新的压缩包，解压成一个新的文件夹来用。设置和历史记录都会保留',
                                         self.app_check_btn)
+        self._row(lay, '从本地安装包升级…', '已经下载好安装包，或者用 U 盘拷过来时用：先核对（文件名、版本、是不是本软件的安装包、'
+                  '旁边的 SHA256SUMS.txt），通过才安装', _btn('选择安装包…', self._local_update), tip=False)
         self._row(lay, '启动时检查软件新版本', '有新版本时在侧边栏左下角提示，可以选择跳过某个版本', self._toggle('check_app_update'))
         self._section(lay, '数据')
         box = QHBoxLayout()
@@ -1182,6 +1185,38 @@ class SettingsPanel(ui.Overlay):
         h.addWidget(_btn('打开程序文件夹', lambda: os.startfile(ROOT)))
         h.addStretch(1)
         lay.addLayout(h)
+
+    def _local_update(self):
+        """从本地安装包升级：选文件 → 核对 → 交给主窗口安装（和「下载并安装」同一条路）。"""
+        from . import app_update, update_ui
+        if not update_ui.installed_copy():
+            ui.alert(self.win, '这个版本不能直接安装升级', '免安装版和源码运行的版本不能直接装安装包。\n'
+                    '请下载新的压缩包，解压成一个新的文件夹来用（设置、登录、历史记录都还在）。')
+            return
+        path, _ = QFileDialog.getOpenFileName(self.win, '选择安装包', '',
+                                              '安装包 (*-windows-setup.exe);;所有文件 (*)')
+        if not path:
+            return
+        try:
+            version, checked = app_update.verify_local_installer(path, confirmed=False)
+        except app_update.LocalPackage as e:
+            if not e.need_confirm:
+                ui.alert(self.win, '这个安装包不能用', str(e))
+                return
+            if not ui.confirm(self.win, '这个安装包没法核对',
+                               f'{e}\n\n确认它是从本项目的发布页下载的吗？来路不明的安装包不要运行。',
+                               ok='我确认来源，继续', cancel='取消', danger=True):
+                return
+            try:
+                version, checked = app_update.verify_local_installer(path, confirmed=True)
+            except app_update.LocalPackage as e2:
+                ui.alert(self.win, '这个安装包不能用', str(e2))
+                return
+        except Exception as e:  # noqa: BLE001
+            ui.alert(self.win, '检查安装包时出错', str(e) or type(e).__name__)
+            return
+        self.win._install_update(path, {'version': version,
+                                        'notes': f'从本地安装包升级到 {version}（' + ('sha256 已核对' if checked else '来源已确认，没有校验文件') + '）。'})
 
     def _check_app(self):
         from . import app_update

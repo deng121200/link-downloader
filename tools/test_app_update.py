@@ -34,7 +34,7 @@ NOTES = '''一段开头的话。
 * 滚动更顺了
 
 ## 下载
-- LinkDownloader-9.9.9-windows-setup.exe
+- LinkDownloaderIndep-9.9.9-windows-setup.exe
 '''
 
 
@@ -42,8 +42,9 @@ def release(body=NOTES, version='9.9.9', digest='sha256:' + 'ab' * 32):
     def asset(name, size):
         return {'name': name, 'size': size, 'browser_download_url': f'https://example.invalid/{name}', 'digest': digest}
     return {'html_url': 'https://example.invalid/release', 'published_at': '2026-11-10T08:00:00Z', 'body': body,
-            'assets': [asset(f'LinkDownloader-{version}-windows.zip', 200), asset(f'LinkDownloader-{version}-windows-setup.exe', 100),
-                       asset('LinkDownloader-2.1.1-android.apk', 50), asset('notes.txt', 1)]}
+            'assets': [asset(f'LinkDownloaderIndep-{version}-windows.zip', 200),
+                       asset(f'LinkDownloaderIndep-{version}-windows-setup.exe', 100),
+                       asset('LinkDownloaderIndep-2.1.1-android.apk', 50), asset('notes.txt', 1)]}
 
 
 class ParseRelease(unittest.TestCase):
@@ -68,19 +69,32 @@ class ParseRelease(unittest.TestCase):
     def test_no_digest(self):
         self.assertEqual(app_update.parse_release(release(digest=None), 'windows', '1.0')['digest'], '')
 
-    def test_mirror(self):
-        """镜像的地址 = 根地址 + 附件的文件名（镜像上的文件和 GitHub 上的同名）"""
+    def test_no_mirror(self):
+        """独立版没有下载镜像：结果里不再有 mirror / mirror_zip"""
+        self.assertFalse(hasattr(app_update, 'MIRROR'))
         rel = app_update.parse_release(release(), 'windows', '2.4.1')
-        self.assertEqual(rel['mirror'], 'https://dl.moyerzhang.com/LinkDownloader-9.9.9-windows-setup.exe')
-        self.assertEqual(rel['mirror_zip'], 'https://dl.moyerzhang.com/LinkDownloader-9.9.9-windows.zip')
-        rel = app_update.parse_release(release(), 'android', '2.0.0')
-        self.assertEqual((rel['mirror'], rel['mirror_zip']), ('https://dl.moyerzhang.com/LinkDownloader-2.1.1-android.apk', ''))
+        self.assertNotIn('mirror', rel)
+        self.assertNotIn('mirror_zip', rel)
 
-    def test_mirror_without_zip(self):
+    def test_zip_download(self):
+        """免安装版 zip 的下载地址：发布里有这个附件才给"""
+        rel = app_update.parse_release(release(), 'windows', '2.4.1')
+        self.assertTrue(rel['zip_download'].endswith('LinkDownloaderIndep-9.9.9-windows.zip'))
+        rel = app_update.parse_release(release(), 'android', '2.0.0')
+        self.assertEqual(rel['zip_download'], '')
+
+    def test_zip_download_without_zip(self):
         """这次发布没有免安装版：不编一个打不开的地址"""
         data = release()
         data['assets'] = [a for a in data['assets'] if not a['name'].endswith('.zip')]
-        self.assertEqual(app_update.parse_release(data, 'windows', '2.4.1')['mirror_zip'], '')
+        self.assertEqual(app_update.parse_release(data, 'windows', '2.4.1')['zip_download'], '')
+
+    def test_old_asset_names_are_ignored(self):
+        """上游的附件名（LinkDownloader-…）不算我们的版本"""
+        data = release()
+        for a in data['assets']:
+            a['name'] = a['name'].replace('LinkDownloaderIndep-', 'LinkDownloader-')
+        self.assertIsNone(app_update.parse_release(data, 'windows', '1.0.0'))
 
 
 class ParseNotes(unittest.TestCase):
@@ -150,7 +164,7 @@ class DownloadInstaller(unittest.TestCase):
                 pass
         cls.srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
-        cls.url = f'http://127.0.0.1:{cls.srv.server_port}/LinkDownloader-9.9.9-windows-setup.exe'
+        cls.url = f'http://127.0.0.1:{cls.srv.server_port}/LinkDownloaderIndep-9.9.9-windows-setup.exe'
 
     @classmethod
     def tearDownClass(cls):
@@ -173,7 +187,8 @@ class DownloadInstaller(unittest.TestCase):
         return t, got
 
     def rel(self, digest):
-        return {'download': self.url, 'name': 'LinkDownloader-9.9.9-windows-setup.exe', 'digest': digest, 'size': len(self.payload)}
+        return {'download': self.url, 'name': 'LinkDownloaderIndep-9.9.9-windows-setup.exe', 'digest': digest,
+                'size': len(self.payload)}
 
     def test_good_digest(self):
         with tempfile.TemporaryDirectory() as d:
@@ -267,14 +282,14 @@ class DownloadInstaller(unittest.TestCase):
 
     def test_only_setup_exe(self):
         with tempfile.TemporaryDirectory() as d:
-            rel = dict(self.rel(hashlib.sha256(self.payload).hexdigest()), name='LinkDownloader-9.9.9-windows.zip')
+            rel = dict(self.rel(hashlib.sha256(self.payload).hexdigest()), name='LinkDownloaderIndep-9.9.9-windows.zip')
             with self.assertRaises(RuntimeError):
                 app_update.download_installer(rel, d)
 
 
 class DownloadPackage(unittest.TestCase):
     """安卓版应用内更新：GitHub 和镜像哪个快用哪个，断了换另一个、从断的地方接着下；核对不通过不留文件。"""
-    NAME = 'LinkDownloader-9.9.9-android.apk'
+    NAME = 'LinkDownloaderIndep-9.9.9-android.apk'
 
     def setUp(self):
         test = self
@@ -561,10 +576,84 @@ class DownloadPackage(unittest.TestCase):
         self.assertEqual(seen, [(len(self.payload), len(self.payload), 0)])
 
     def test_refuses_without_digest_or_wrong_type(self):
-        for bad in (dict(digest=''), dict(name='LinkDownloader-9.9.9-windows-setup.exe'), dict(download='')):
+        for bad in (dict(digest=''), dict(name='LinkDownloaderIndep-9.9.9-windows-setup.exe'), dict(download='')):
             with self.assertRaises(RuntimeError):
                 app_update.download_package(self.rel(**bad), self.dir.name)
         self.assertEqual((os.listdir(self.dir.name), self.asked), ([], []))
+
+
+class LocalInstaller(unittest.TestCase):
+    """从本地安装包升级：文件名、版本、是不是 Inno Setup 安装包、SHA256SUMS.txt；不通过绝不运行。"""
+
+    NAME = 'LinkDownloaderIndep-9.9.9-windows-setup.exe'
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.path = os.path.join(self.dir.name, self.NAME)
+        # 假的安装包：MZ 头 + Inno Setup 的标记（真安装包里标记在开头几 MB 内）
+        with open(self.path, 'wb') as f:
+            f.write(b'MZ' + os.urandom(4096) + b'Inno Setup Setup Data' + os.urandom(4096))
+        with open(self.path, 'rb') as f:
+            self.digest = hashlib.sha256(f.read()).hexdigest()
+
+    def sums(self, text):
+        with open(os.path.join(self.dir.name, 'SHA256SUMS.txt'), 'w', encoding='utf-8') as f:
+            f.write(text)
+
+    def test_good(self):
+        self.sums(f'{self.digest}  {self.NAME}\n')
+        self.assertEqual(app_update.verify_local_installer(self.path, current='1.0.0'), ('9.9.9', True))
+
+    def test_sums_format_variants(self):
+        """sha256sum 的两种格式（两个空格 / 星号前缀）、文件名不分大小写"""
+        for line in (f'{self.digest}  {self.NAME}\n', f'{self.digest} *{self.NAME}\n',
+                     f'{self.digest}  {self.NAME.lower()}\n', f'{self.digest}  {self.NAME}\n\n'):
+            self.sums(line)
+            self.assertEqual(app_update.verify_local_installer(self.path, current='1.0.0'), ('9.9.9', True))
+
+    def test_bad_digest(self):
+        self.sums('00' * 32 + '  ' + self.NAME + '\n')
+        with self.assertRaises(app_update.LocalPackage) as e:
+            app_update.verify_local_installer(self.path, current='1.0.0')
+        self.assertFalse(e.exception.need_confirm)
+
+    def test_sums_for_another_file_is_not_used(self):
+        self.sums(f'{self.digest}  LinkDownloaderIndep-1.2.3-windows-setup.exe\n')
+        with self.assertRaises(app_update.LocalPackage) as e:
+            app_update.verify_local_installer(self.path, current='1.0.0')
+        self.assertTrue(e.exception.need_confirm)          # 没有这个文件的校验值：按「没有校验文件」处理
+
+    def test_no_sums_needs_confirm(self):
+        with self.assertRaises(app_update.LocalPackage) as e:
+            app_update.verify_local_installer(self.path, current='1.0.0')
+        self.assertTrue(e.exception.need_confirm)
+        self.assertEqual(app_update.verify_local_installer(self.path, current='1.0.0', confirmed=True), ('9.9.9', False))
+
+    def test_not_newer(self):
+        self.sums(f'{self.digest}  {self.NAME}\n')
+        for cur in ('9.9.9', '9.9.10', '10.0'):
+            with self.assertRaises(app_update.LocalPackage):
+                app_update.verify_local_installer(self.path, current=cur)
+
+    def test_wrong_name(self):
+        for name in ('setup.exe', 'LinkDownloader-9.9.9-windows-setup.exe', 'LinkDownloaderIndep-9.9.9-windows.zip',
+                     'LinkDownloaderIndep-9.9.9-windows-setup.exe.part'):
+            with self.assertRaises(app_update.LocalPackage):
+                app_update.verify_local_installer(os.path.join(self.dir.name, name), current='1.0.0')
+
+    def test_not_an_inno_installer(self):
+        path = os.path.join(self.dir.name, 'LinkDownloaderIndep-2.0.0-windows-setup.exe')
+        for data in (b'', b'MZ' + os.urandom(8192), b'PK\x03\x04' + os.urandom(8192)):
+            with open(path, 'wb') as f:
+                f.write(data)
+            with self.assertRaises(app_update.LocalPackage):
+                app_update.verify_local_installer(path, current='1.0.0')
+
+    def test_missing_file(self):
+        with self.assertRaises(app_update.LocalPackage):
+            app_update.verify_local_installer(os.path.join(self.dir.name, 'LinkDownloaderIndep-3.0.0-windows-setup.exe'),
+                                               current='1.0.0')
 
 
 if __name__ == '__main__':

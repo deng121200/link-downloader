@@ -3,12 +3,13 @@
 - UpdateHint：侧边栏左下角头像上方的小条「新版本 2.5.0 · 查看」。启动时查到新版本只显示它，不弹窗。
 - UpdateDialog：点开后的更新窗口。顶部是星芒图标、「链接解析下载器 x.y.z」和一行灰色小字（当前版本 · 发布日期 ·
   安装包大小）；中间是按「新功能 / 改进 / 修复」分组的更新内容（多了在窗口里滚动，不截断）；底部是
-  「下载并安装 / 以后再说 / 跳过此版本」、「在 GitHub 查看完整说明」和「用镜像下载」。
+  「下载并安装 / 以后再说 / 跳过此版本」、「在 GitHub 查看完整说明」和「从本地安装包升级…」。
 - 应用内更新：点「下载并安装」后在窗口里显示进度，下载 -windows-setup.exe，用 GitHub 给出的 sha256 核对，
   通过后启动安装程序并退出软件；核对不通过绝不运行。便携版（解压即用的 zip）、从源码运行、
   GitHub 没给校验值时，按钮是「去下载页」。
-- 用镜像下载：安装版还是在窗口里下载，只是换成镜像的地址（照样核对 GitHub 给的 sha256）；
-  别的情况在浏览器里打开镜像上免安装版的地址。
+- 从本地安装包升级：独立版没有下载镜像。下载慢或完全断网时，在浏览器里（或用别的电脑、U 盘）把安装包
+  弄到手，再点这个按钮选文件。校验规则见 app_update.verify_local_installer：文件名、版本、是不是
+  Inno Setup 安装包、同目录的 SHA256SUMS.txt；没有校验文件时要用户明确确认来源。
 """
 import datetime
 import errno
@@ -21,7 +22,8 @@ import threading
 
 from PySide6.QtCore import QObject, QRectF, QSize, Qt, QUrl, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QPainter
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QSizePolicy,
+                               QVBoxLayout, QWidget)
 
 from . import APP_NAME, APP_VERSION, app_update, icons, proc_job, ui
 from .config import DATA, ROOT
@@ -82,7 +84,7 @@ def clean_downloads():
     except OSError:
         return
     for name in names:
-        m = re.match(r'LinkDownloader-(\d+(?:\.\d+)*)-windows-setup\.exe(\.(?:\d+\.)?part)?$', name)
+        m = re.match(r'LinkDownloaderIndep-(\d+(?:\.\d+)*)-windows-setup\.exe(\.(?:\d+\.)?part)?$', name, re.I)
         if m and (m.group(2) or app_update._norm(m.group(1)) <= app_update._norm(APP_VERSION)):
             try:
                 os.remove(os.path.join(UPDATE_DIR, name))
@@ -168,20 +170,20 @@ class _Notes(ui.SmoothScrollArea):
         return QSize(self.inner, min(self.MAX_H, h))
 
 
-GITHUB, MIRROR = ' GitHub ', '镜像'          # 从哪下载（拼在中文里，英文两边空一格）
+GITHUB = ' GitHub '                         # 从哪下载（拼在中文里，英文两边空一格）
 
 
 def download_error(e, where):
     """安装包没下下来：给用户看的原因。"""
-    if where == MIRROR and getattr(e, 'code', 0) == 404:
-        return '镜像上还没有这个版本（刚发布的几分钟里还在同步）。过一会儿再试，或者用 GitHub 下载。'
+    if getattr(e, 'code', 0) == 404:
+        return '发布页上还没有这个版本的安装包（可能正在发布）。过一会儿再试，或者从本地安装包升级。'
     if isinstance(e, OSError) and e.errno == errno.ENOSPC:          # 这两种换个地方下也没用。连不上的错误都包在 URLError 里，没有 errno
         return f'磁盘满了，安装包存不下。{os.path.splitdrive(UPDATE_DIR)[0]} 盘腾出一些空间再试。'.replace(': 盘', ' 盘')
     if isinstance(e, PermissionError) and e.errno == errno.EACCES:
         return '安装包写不进硬盘（文件正被别的程序占用，或者被杀毒软件拦住了）。过一会儿再试，还不行就点「去下载页」手动下载。'
     if isinstance(e, OSError):          # 连不上、超时、中途断线
-        return (f'从{where}下载没成功（{getattr(e, "reason", None) or e}）。' +
-                ('可以再试一次，或者用 GitHub 下载。' if where == MIRROR else '可以点「重试」，或者用镜像下载。'))
+        return (f'从{where}下载没成功（{getattr(e, "reason", None) or e}）。'
+                '可以点「重试」；下载慢或连不上时，也可以自己下载安装包后点「从本地安装包升级…」。')
     return str(e) or type(e).__name__
 
 
@@ -230,16 +232,16 @@ class UpdateDialog(ui.Dialog):
         row.addWidget(link)
         row.addStretch(1)
         self.direct = can_install(rel)
-        self.mirror = (rel.get('mirror') if installed_copy() else rel.get('mirror_zip') or rel.get('mirror')) or ''
-        self.mirror_btn = QPushButton('下载慢、打不开？用镜像下载')
-        self.mirror_btn.setObjectName('link')
-        self.mirror_btn.setCursor(Qt.PointingHandCursor)
-        self.mirror_btn.setFocusPolicy(Qt.NoFocus)
-        self.mirror_btn.setToolTip('新版本刚发布的几分钟里镜像可能还没有，打不开就过一会儿再试')
-        self.mirror_btn.clicked.connect(self._go_mirror)
-        row.addWidget(self.mirror_btn)
+        self.local_btn = QPushButton('从本地安装包升级…')
+        self.local_btn.setObjectName('link')
+        self.local_btn.setCursor(Qt.PointingHandCursor)
+        self.local_btn.setFocusPolicy(Qt.NoFocus)
+        self.local_btn.setToolTip('已经下载好安装包，或者连不上 GitHub 时用：选一个 LinkDownloaderIndep-版本号-windows-setup.exe')
+        self.local_btn.clicked.connect(self._go_local)
+        row.addWidget(self.local_btn)
         self.body.addLayout(row)
-        self.mirror_btn.setVisible(bool(self.mirror))
+        # 只有用安装包装的才能直接装新的安装包；免安装版、源码运行：只提示，不给按钮
+        self.local_btn.setVisible(installed_copy())
         # 下载进度（点了「下载并安装」才出现）
         self.progress = QProgressBar()
         self.progress.setRange(0, 1000)
@@ -332,12 +334,35 @@ class UpdateDialog(ui.Dialog):
             return
         self._download(self.rel, GITHUB)
 
-    def _go_mirror(self):
-        if not self.direct:             # 窗口不关：镜像打不开时还能点「去下载页」
-            QDesktopServices.openUrl(QUrl(self.mirror))
-            self._set_status('已经在浏览器里打开镜像的下载地址。新版本刚发布的几分钟里镜像可能还没有，打不开就过一会儿再试，或者点「去下载页」。')
+    def _go_local(self):
+        """选一个已经拿到手的安装包：校验通过后当成本次更新装上；不通过绝不运行。"""
+        if self._busy:
             return
-        self._download(dict(self.rel, download=self.mirror), MIRROR)
+        path, _ = QFileDialog.getOpenFileName(self, '选择安装包', '', '安装包 (*-windows-setup.exe);;所有文件 (*)')
+        if not path:
+            return
+        try:
+            version, checked = app_update.verify_local_installer(path, confirmed=False)
+        except app_update.LocalPackage as e:
+            if not e.need_confirm:
+                self._set_status(str(e), error=True)
+                return
+            if not ui.confirm(self, '这个安装包没法核对',
+                               f'{e}\n\n确认它是从本项目的发布页下载的吗？来路不明的安装包不要运行。',
+                               ok='我确认来源，继续', cancel='取消', danger=True):
+                self._set_status('已取消：没有校验文件时，需要你确认安装包的来源才会继续。', error=True)
+                return
+            try:
+                version, checked = app_update.verify_local_installer(path, confirmed=True)
+            except app_update.LocalPackage as e2:
+                self._set_status(str(e2), error=True)
+                return
+        except Exception as e:  # noqa: BLE001
+            self._set_status(f'检查安装包时出错：{e}', error=True)
+            return
+        self.installer = path
+        self._set_status(f'安装包 {version} 已核对' + ('（sha256 一致）' if checked else '（来源已确认，没有校验文件）') + '，即将安装。')
+        self.finish('install')
 
     def _download(self, rel, where):
         self._busy = True
@@ -345,7 +370,7 @@ class UpdateDialog(ui.Dialog):
         self._where = where
         self.scrim_closes = False       # 下载到一半，不小心点到外面不要关
         self.skip_btn.hide()
-        self.mirror_btn.hide()
+        self.local_btn.hide()
         self.go_btn.setEnabled(False)
         self.go_btn.setText('正在下载…')
         self.later_btn.setText('取消')
@@ -390,13 +415,13 @@ class UpdateDialog(ui.Dialog):
             return
         self.progress.hide()
         self.skip_btn.show()
-        self.mirror_btn.setVisible(bool(self.mirror))
+        self.local_btn.setVisible(installed_copy())
         if error == 'cancel':
             self.go_btn.setText('下载并安装')
             self._set_status('')
             return
         # 下载失败或者校验不通过：安装包已经删掉了，没有运行
-        self.go_btn.setText('用 GitHub 下载' if self._where == MIRROR else '重试')
+        self.go_btn.setText('重试')
         self._set_status(f'{error}', error=True)
         if not getattr(self, '_page_btn', None):
             self._page_btn = QPushButton('去下载页')

@@ -2,7 +2,9 @@
 
 看 GitHub 上最新的发布（Release）。电脑版和安卓版不一定同时更新（比如 v2.1.1 只有安卓版变了），
 所以不看发布的标签，而是看附件文件名里的版本号：
-  LinkDownloader-2.1.1-android.apk / LinkDownloader-2.1.0-windows-setup.exe / LinkDownloader-2.1.0-windows.zip
+  LinkDownloaderIndep-2.1.1-android.apk / LinkDownloaderIndep-2.1.0-windows-setup.exe / LinkDownloaderIndep-2.1.0-windows.zip
+
+独立版没有下载镜像：只从本仓库的发布页下载。断网或下载很慢时用 verify_local_installer() 核对一个已经拿到手的安装包。
 
 发布说明的格式约定（使用文档/开发说明.md「发布流程」里也写了）：
 
@@ -30,17 +32,18 @@ import urllib.request
 
 from . import APP_VERSION
 
-REPO = 'MoyerZhang-Claude/link-downloader'
+REPO = 'deng121200/link-downloader'
 RELEASES_PAGE = f'https://github.com/{REPO}/releases/latest'
-# 下载镜像：发布正式版时 GitHub 会自动把安装包同步过去（.github/workflows/r2-release.yml），文件名一样。
-# 只有完整的文件地址能打开；刚发布的几分钟里可能还没有新版本
-MIRROR = 'https://dl.moyerzhang.com/'
+# 独立版不设下载镜像（上游的镜像地址属于另一个项目，不能用）。下载慢或断网时走「从本地安装包升级」。
 _API = f'https://api.github.com/repos/{REPO}/releases/latest'
 
 _ASSET = {
-    'windows': re.compile(r'^LinkDownloader-(\d+(?:\.\d+)*)-windows(?:-setup\.exe|\.zip)$'),
-    'android': re.compile(r'^LinkDownloader-(\d+(?:\.\d+)*)-android\.apk$'),
+    'windows': re.compile(r'^LinkDownloaderIndep-(\d+(?:\.\d+)*)-windows(?:-setup\.exe|\.zip)$'),
+    'android': re.compile(r'^LinkDownloaderIndep-(\d+(?:\.\d+)*)-android\.apk$'),
 }
+# 免安装版 zip 的文件名规则（下载页、清理旧安装包时用）
+_ZIP_NAME = 'LinkDownloaderIndep-{}-windows.zip'
+_SETUP_NAME = 'LinkDownloaderIndep-{}-windows-setup.exe'
 _PLATFORM_TAGS = {'windows': ('电脑版', 'Windows', 'PC', '桌面版'), 'android': ('安卓版', 'Android', '手机版')}
 GROUPS = ('新功能', '改进', '修复')
 
@@ -106,15 +109,13 @@ def parse_notes(body, platform):
 
 def parse_release(data, platform, current=APP_VERSION):
     """从 GitHub API 返回的发布信息里找这个平台比 current 新的版本。没有新版返回 None。
-    返回 {'version', 'page', 'download', 'notes', 'sections', 'published', 'size', 'digest', 'name', 'mirror', 'mirror_zip'}：
+    返回 {'version', 'page', 'download', 'notes', 'sections', 'published', 'size', 'digest', 'name', 'zip_download'}：
     sections 是分好组的更新内容（见 parse_notes），published 发布时间（ISO 格式），
     size 安装包字节数，digest 安装包的 sha256（GitHub 给的，没有就是空），name 安装包文件名，
-    mirror 镜像上同一个安装包的地址，mirror_zip 镜像上免安装版的地址（这次发布没有免安装版就是空）。"""
+    zip_download 免安装版 zip 的下载地址（这次发布没有免安装版就是空）。"""
     rx = _ASSET[platform]
     best, asset = None, None
-    names = set()
     for a in data.get('assets') or []:
-        names.add(a.get('name') or '')
         m = rx.match(a.get('name') or '')
         if not m:
             continue
@@ -126,13 +127,14 @@ def parse_release(data, platform, current=APP_VERSION):
         return None
     digest = asset.get('digest') or ''
     body = data.get('body') or ''
-    zip_name = f'LinkDownloader-{best}-windows.zip'
+    zip_name = _ZIP_NAME.format(best)
+    zip_asset = next((a for a in data.get('assets') or [] if a.get('name') == zip_name), None)
     return {'version': best, 'page': data.get('html_url') or RELEASES_PAGE,
             'download': asset.get('browser_download_url') or '', 'notes': body[:4000],
             'sections': parse_notes(body, platform), 'published': data.get('published_at') or '',
             'size': int(asset.get('size') or 0), 'digest': digest[7:].lower() if digest.startswith('sha256:') else '',
-            'name': asset['name'], 'mirror': MIRROR + asset['name'],
-            'mirror_zip': MIRROR + zip_name if platform == 'windows' and zip_name in names else ''}
+            'name': asset['name'],
+            'zip_download': (zip_asset or {}).get('browser_download_url') or '' if platform == 'windows' else ''}
 
 
 def _opener(proxy=''):
@@ -144,7 +146,7 @@ def _opener(proxy=''):
 
 def check(platform, current=APP_VERSION, timeout=10, proxy=''):
     """联网检查。有新版返回 dict（见 parse_release），没有返回 None；网络错误会抛异常，调用方自己决定要不要提示。"""
-    req = urllib.request.Request(_API, headers={'User-Agent': 'LinkDownloader-update-check',
+    req = urllib.request.Request(_API, headers={'User-Agent': 'LinkDownloaderIndep-update-check',
                                                 'Accept': 'application/vnd.github+json'})
     with _opener(proxy).open(req, timeout=timeout) as r:
         data = json.load(r)
@@ -182,7 +184,7 @@ def download_installer(rel, folder, progress=None, cancelled=None, timeout=60, p
         pass
     # 每次下载各写各的文件：取消以后线程可能还卡在连接那一步，这时换个地方重新下，两次不能互相清空、互相删掉
     part = f'{path}.{time.time_ns()}.part'
-    req = urllib.request.Request(rel['download'], headers={'User-Agent': 'LinkDownloader-update'})
+    req = urllib.request.Request(rel['download'], headers={'User-Agent': 'LinkDownloaderIndep-update'})
 
     def check_cancel():
         if cancelled and cancelled():
@@ -210,6 +212,81 @@ def download_installer(rel, folder, progress=None, cancelled=None, timeout=60, p
             pass
         raise
     return path
+
+
+# ---------------------------------------------------------------- 从本地安装包升级
+
+class LocalPackage(RuntimeError):
+    """从本地安装包升级时没通过检查。need_confirm=True：没有校验文件，需要用户明确确认来源。"""
+
+    def __init__(self, message, need_confirm=False):
+        super().__init__(message)
+        self.need_confirm = need_confirm
+
+
+# Inno Setup 安装程序里固定会有的标记（已核对我们自己的安装包：偏移约 742156）
+_INNO_MARK = b'Inno Setup Setup Data'
+_INNO_SCAN = 4 * 1024 * 1024      # 只读开头这么多字节找标记：安装包很大，没必要整个读完
+_SUMS_FILE = 'SHA256SUMS.txt'
+_LOCAL_NAME = re.compile(r'^LinkDownloaderIndep-(\d+(?:\.\d+)*)-windows-setup\.exe$', re.I)
+
+
+def _looks_like_inno(path):
+    """是不是 Windows 可执行文件、并且是 Inno Setup 做的安装包（只读开头几 MB）。"""
+    try:
+        with open(path, 'rb') as f:
+            if f.read(2) != b'MZ':
+                return False
+            f.seek(0)
+            return _INNO_MARK in f.read(_INNO_SCAN)
+    except OSError:
+        return False
+
+
+def _sums_entry(path):
+    """安装包同目录的 SHA256SUMS.txt 里，这个文件的 sha256；没有文件或没有这一行返回 None。
+    每行是 `sha256  文件名`（sha256sum 的格式），文件名对得上（Windows 下不区分大小写）。"""
+    name = os.path.basename(path)
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(path)), _SUMS_FILE), encoding='utf-8', errors='replace') as f:
+            for line in f:
+                parts = line.strip().split(None, 1)
+                if len(parts) != 2:
+                    continue
+                digest, fname = parts[0].lower(), parts[1].strip().lstrip('*').strip('"')
+                if len(digest) == 64 and all(c in '0123456789abcdef' for c in digest) \
+                        and os.path.basename(fname).lower() == name.lower():
+                    return digest
+    except OSError:
+        pass
+    return None
+
+
+def verify_local_installer(path, current=APP_VERSION, confirmed=False):
+    """核对一个已经拿到手的安装包，通过了才返回 (版本号, 是否核对过 sha256)。不通过抛异常，绝不运行。
+
+    依次检查：文件名是 LinkDownloaderIndep-x.y.z-windows-setup.exe、版本比当前的新、
+    文件确实是 Inno Setup 安装包、同目录有 SHA256SUMS.txt 时 sha256 必须对上。
+    没有校验文件时抛 LocalPackage(need_confirm=True)：由界面让用户明确确认来源后，带 confirmed=True 重试。"""
+    name = os.path.basename(path)
+    m = _LOCAL_NAME.match(name)
+    if not m:
+        raise LocalPackage(f'文件名不对：安装包应该叫 LinkDownloaderIndep-版本号-windows-setup.exe，这个是 {name}')
+    version = m.group(1)
+    if _norm(version) <= _norm(current):
+        raise LocalPackage(f'这个安装包是 {version}，不比当前版本 {current} 新，没有升级')
+    if not os.path.isfile(path):
+        raise LocalPackage('找不到这个文件')
+    if not _looks_like_inno(path):
+        raise LocalPackage('这个文件不是本软件用的安装包（不是 Inno Setup 做的安装程序）')
+    want = _sums_entry(path)
+    if want is None:
+        if not confirmed:
+            raise LocalPackage(f'安装包旁边没有 {_SUMS_FILE}，没法核对有没有被改过', need_confirm=True)
+        return version, False
+    if _sha256(path) != want:
+        raise LocalPackage(f'安装包和 {_SUMS_FILE} 里记的校验值对不上（可能没下完整，或者被改动过），没有运行')
+    return version, True
 
 
 RETRY_WAITS = (3, 6, 12, 20)       # 网络断了：隔这么多秒接着下；连着这几次都没有进展，才算失败
@@ -255,7 +332,7 @@ def download_package(rel, folder, progress=None, cancelled=None, note=None, mirr
 
     def urlopen(url, headers):
         return opener.open(urllib.request.Request(url, headers=headers), timeout=timeout)
-    headers = {'User-Agent': 'LinkDownloader-update', 'Accept-Encoding': 'identity'}
+    headers = {'User-Agent': 'LinkDownloaderIndep-update', 'Accept-Encoding': 'identity'}
     urls = [rel['download']] + ([rel['mirror']] if mirror and rel.get('mirror') else [])
     waits = list(RETRY_WAITS)
     while True:
