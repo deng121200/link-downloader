@@ -46,8 +46,9 @@ jobs:
         with:
           go-version-file: pan/go.mod
           cache-dependency-path: pan/go.sum
+      # 只查自己的代码：pan/vendor 是固化的第三方依赖，里面有些上游文件本来就不是 gofmt 格式
       - name: 格式检查
-        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+        run: test -z "$(gofmt -l cmd internal)" || (gofmt -l cmd internal && exit 1)
       # 和正式编译一样的标签：BT 不带 WebRTC（nowebtorrent）、uTP 用纯 Go 实现（purego_utp，手机交叉编译开着 cgo 也不用 C++）
       - name: go vet
         run: go vet -tags nowebtorrent,purego_utp ./...

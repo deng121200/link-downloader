@@ -62,5 +62,12 @@ Thumbs.db
 # Telegram 的 API 凭据（编译时嵌进引擎，见 pan/internal/provider/telegram/builtin/README.md）
 pan/internal/provider/telegram/builtin/api.txt
 
+# 本地工具链和运行组件：tools\setup_offline.ps1 下载并校验，不进 Git
+/.toolchain/
+/runtime/
+
+# 固化的 Go 依赖（pan/vendor）要原样进 Git：Telegram 的公钥文件是 .pem，不能被上面的 *.pem 规则漏掉
+!pan/vendor/**/*.pem
+
 # 开发交接记录（本地用，含测试账号/链接说明）
 /开发交接/

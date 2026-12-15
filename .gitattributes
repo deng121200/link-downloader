@@ -1,0 +1,5 @@
+# Go 源码必须用 LF：gofmt 按 LF 校验格式，CRLF 检出时 `gofmt -l` 会把所有文件都报出来
+*.go text eol=lf
+
+# 固化的第三方依赖（pan/vendor）：按原样存取，不做行尾转换，任何平台上编译结果一致
+pan/vendor/** -text
